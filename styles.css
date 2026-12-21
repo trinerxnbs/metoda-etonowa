@@ -126,6 +126,21 @@ button { cursor: pointer; }
 h1, h2, p { margin-top: 0; }
 h1 { margin-bottom: 0; font-size: clamp(2rem, 6vw, 3.4rem); }
 h2 { margin-bottom: 0; font-size: 1.6rem; }
+.brand-logo {
+  display: block;
+  width: min(100%, 320px);
+  height: auto;
+  max-height: 76px;
+  border-radius: 12px;
+  object-fit: contain;
+  object-position: left center;
+}
+.auth-brand-logo {
+  width: min(100%, 300px);
+  margin: 0 auto 16px;
+  object-position: center;
+}
+.app-brand-logo { margin-top: 4px; }
 
 .eyebrow {
   margin-bottom: 6px;

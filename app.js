@@ -256,7 +256,7 @@
       try {
         await saveState();
         render();
-        toast("Wykonano");
+        toast("Brawo udało ci się!");
       } catch (error) {
         task.completed = previousCompleted;
         state.points = previousPoints;
