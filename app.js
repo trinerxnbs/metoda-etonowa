@@ -1,299 +1,232 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "moje-punkty-state-v1";
-  const defaultState = { points: 0, tasks: [], rewards: [], history: [] };
+  const config = window.APP_CONFIG;
+  const client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+  const sessionKey = "moje-punkty-session";
+  let token = localStorage.getItem(sessionKey);
+  let username = "";
+  let authMode = "login";
+  let state = { points: 0, tasks: [], rewards: [], history: [] };
 
-  function loadState() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      return saved && typeof saved === "object"
-        ? { ...defaultState, ...saved, tasks: saved.tasks || [], rewards: saved.rewards || [], history: saved.history || [] }
-        : { ...defaultState };
-    } catch {
-      return { ...defaultState };
-    }
-  }
-
-  let state = loadState();
-
-  const elements = {
-    balance: document.getElementById("pointsBalance"),
-    tasksList: document.getElementById("tasksList"),
-    rewardsList: document.getElementById("rewardsList"),
-    historyList: document.getElementById("historyList"),
-    taskForm: document.getElementById("taskForm"),
-    rewardForm: document.getElementById("rewardForm"),
-    toast: document.getElementById("toast")
-  };
-
-  function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }
-
-  function uid() {
-    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  }
-
-  function escapeHtml(value) {
-    const node = document.createElement("div");
-    node.textContent = value;
-    return node.innerHTML;
-  }
-
-  function formatDate(iso) {
-    return new Intl.DateTimeFormat("pl-PL", {
-      dateStyle: "short",
-      timeStyle: "short"
-    }).format(new Date(iso));
-  }
-
+  const authScreen = document.getElementById("authScreen");
+  const appShell = document.getElementById("appShell");
+  const authForm = document.getElementById("authForm");
+  const authError = document.getElementById("authError");
+  const authSwitch = document.getElementById("authSwitch");
+  const toastEl = document.getElementById("toast");
+  const taskForm = document.getElementById("taskForm");
+  const rewardForm = document.getElementById("rewardForm");
   let toastTimer;
+
+  function normalize(value) { return value.trim().toLowerCase(); }
+  function errorMessage(error) { return error?.message || error?.details || "Wystąpił nieoczekiwany błąd."; }
+  function escapeHtml(value) { const node = document.createElement("div"); node.textContent = value; return node.innerHTML; }
+  function uid() { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
+  function formatDate(value) { return new Intl.DateTimeFormat("pl-PL", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)); }
+
   function toast(message) {
-    elements.toast.textContent = message;
-    elements.toast.classList.add("show");
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => elements.toast.classList.remove("show"), 2200);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
   }
 
-  function addHistory(text, amount) {
-    state.history.unshift({
-      id: uid(),
-      text,
-      amount,
-      date: new Date().toISOString()
+  function setLoggedIn(loggedIn) {
+    authScreen.classList.toggle("hidden", loggedIn);
+    appShell.classList.toggle("hidden", !loggedIn);
+  }
+
+  async function loadState() {
+    const { data, error } = await client.rpc("custom_load_state", { p_token: token });
+    if (error) throw error;
+    if (!data || data.error) throw new Error(data?.error || "Sesja wygasła.");
+    username = data.username || "";
+    state = {
+      points: Number(data.points) || 0,
+      tasks: Array.isArray(data.tasks) ? data.tasks : [],
+      rewards: Array.isArray(data.rewards) ? data.rewards : [],
+      history: Array.isArray(data.history) ? data.history : []
+    };
+  }
+
+  async function saveState() {
+    const { data, error } = await client.rpc("custom_save_state", {
+      p_token: token,
+      p_points: state.points,
+      p_tasks: state.tasks,
+      p_rewards: state.rewards,
+      p_history: state.history
     });
-    state.history = state.history.slice(0, 100);
+    if (error) throw error;
+    if (!data || data.error) throw new Error(data?.error || "Nie udało się zapisać.");
   }
 
   function render() {
-    elements.balance.textContent = state.points.toLocaleString("pl-PL");
+    document.getElementById("pointsBalance").textContent = state.points.toLocaleString("pl-PL");
+    document.getElementById("accountName").textContent = username;
     renderTasks();
     renderRewards();
     renderHistory();
   }
 
   function renderTasks() {
-    if (!state.tasks.length) {
-      elements.tasksList.innerHTML = '<div class="empty">Nie masz jeszcze zadań. Dodaj pierwsze, które chcesz wykonywać regularnie.</div>';
-      return;
-    }
-
-    elements.tasksList.innerHTML = state.tasks.map(task => `
-      <article class="item-card">
-        <div>
-          <h3>${escapeHtml(task.name)}</h3>
-          <span class="points-label">+${Number(task.points).toLocaleString("pl-PL")} pkt</span>
-          ${task.completed ? `<div class="task-count">Wykonano: ${task.completed}×</div>` : ""}
-        </div>
-        <div class="card-actions">
-          <button class="icon-button" type="button" data-edit-task="${task.id}" title="Edytuj" aria-label="Edytuj zadanie">✎</button>
-          <button class="icon-button" type="button" data-delete-task="${task.id}" title="Usuń" aria-label="Usuń zadanie">×</button>
-        </div>
-        <button class="complete-button" type="button" data-complete-task="${task.id}">Wykonane</button>
-      </article>
-    `).join("");
+    const list = document.getElementById("tasksList");
+    if (!state.tasks.length) { list.innerHTML = '<div class="empty">Nie masz jeszcze zadań. Dodaj pierwsze zadanie.</div>'; return; }
+    list.innerHTML = state.tasks.map(task => `
+      <article class="item-card"><div><h3>${escapeHtml(task.name)}</h3><span class="points-label">+${Number(task.points).toLocaleString("pl-PL")} pkt</span>
+      ${task.completed ? `<div class="task-count">Wykonano: ${task.completed}×</div>` : ""}</div>
+      <div class="card-actions"><button class="icon-button" type="button" data-edit-task="${task.id}">✎</button><button class="icon-button" type="button" data-delete-task="${task.id}">×</button></div>
+      <button class="complete-button" type="button" data-complete-task="${task.id}">Wykonane</button></article>`).join("");
   }
 
   function renderRewards() {
-    if (!state.rewards.length) {
-      elements.rewardsList.innerHTML = '<div class="empty">Nie masz jeszcze nagród. Dodaj nagrodę i ustaw jej koszt w punktach.</div>';
-      return;
-    }
-
-    elements.rewardsList.innerHTML = state.rewards.map(reward => `
-      <article class="item-card">
-        <div>
-          <h3>${escapeHtml(reward.name)}</h3>
-          <span class="points-label">${Number(reward.cost).toLocaleString("pl-PL")} pkt</span>
-        </div>
-        <div class="card-actions">
-          <button class="icon-button" type="button" data-edit-reward="${reward.id}" title="Edytuj" aria-label="Edytuj nagrodę">✎</button>
-          <button class="icon-button" type="button" data-delete-reward="${reward.id}" title="Usuń" aria-label="Usuń nagrodę">×</button>
-        </div>
-        <button class="complete-button" type="button" data-redeem="${reward.id}" ${state.points < reward.cost ? "disabled" : ""}>Odbierz</button>
-      </article>
-    `).join("");
+    const list = document.getElementById("rewardsList");
+    if (!state.rewards.length) { list.innerHTML = '<div class="empty">Nie masz jeszcze nagród. Dodaj pierwszą nagrodę.</div>'; return; }
+    list.innerHTML = state.rewards.map(reward => `
+      <article class="item-card"><div><h3>${escapeHtml(reward.name)}</h3><span class="points-label">${Number(reward.cost).toLocaleString("pl-PL")} pkt</span></div>
+      <div class="card-actions"><button class="icon-button" type="button" data-edit-reward="${reward.id}">✎</button><button class="icon-button" type="button" data-delete-reward="${reward.id}">×</button></div>
+      <button class="complete-button" type="button" data-redeem="${reward.id}" ${state.points < reward.cost ? "disabled" : ""}>Odbierz</button></article>`).join("");
   }
 
   function renderHistory() {
-    if (!state.history.length) {
-      elements.historyList.innerHTML = '<div class="empty">Historia jest pusta.</div>';
-      return;
-    }
+    const list = document.getElementById("historyList");
+    if (!state.history.length) { list.innerHTML = '<div class="empty">Historia jest pusta.</div>'; return; }
+    list.innerHTML = state.history.map(entry => `<div class="history-item"><span>${escapeHtml(entry.text)}</span><strong class="${entry.amount > 0 ? "positive" : "negative"}">${entry.amount > 0 ? "+" : ""}${entry.amount} pkt</strong><time datetime="${entry.date}">${formatDate(entry.date)}</time></div>`).join("");
+  }
 
-    elements.historyList.innerHTML = state.history.map(entry => `
-      <div class="history-item">
-        <span>${escapeHtml(entry.text)}</span>
-        <strong class="${entry.amount > 0 ? "positive" : "negative"}">${entry.amount > 0 ? "+" : ""}${entry.amount} pkt</strong>
-        <time datetime="${entry.date}">${formatDate(entry.date)}</time>
-      </div>
-    `).join("");
+  function addHistory(text, amount) {
+    state.history.unshift({ id: uid(), text, amount, date: new Date().toISOString() });
+    state.history = state.history.slice(0, 100);
   }
 
   function resetTaskForm() {
-    elements.taskForm.reset();
+    taskForm.reset();
     document.getElementById("taskId").value = "";
     document.getElementById("taskSubmit").textContent = "Dodaj zadanie";
   }
 
   function resetRewardForm() {
-    elements.rewardForm.reset();
+    rewardForm.reset();
     document.getElementById("rewardId").value = "";
     document.getElementById("rewardSubmit").textContent = "Dodaj nagrodę";
   }
 
-  document.querySelectorAll(".tab").forEach(tab => {
-    tab.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach(item => item.classList.remove("active"));
-      document.querySelectorAll(".panel").forEach(panel => panel.classList.remove("active"));
-      tab.classList.add("active");
-      document.getElementById(`${tab.dataset.tab}-panel`).classList.add("active");
-    });
+  authSwitch.addEventListener("click", () => {
+    authMode = authMode === "login" ? "signup" : "login";
+    document.querySelector(".auth-card h1").textContent = authMode === "login" ? "Zaloguj się" : "Utwórz konto";
+    document.getElementById("authSubmit").textContent = authMode === "login" ? "Zaloguj się" : "Zarejestruj się";
+    authSwitch.textContent = authMode === "login" ? "Nie masz konta? Zarejestruj się" : "Masz konto? Zaloguj się";
+    authError.textContent = "";
   });
 
-  document.getElementById("showTaskForm").addEventListener("click", () => {
-    resetTaskForm();
-    elements.taskForm.classList.toggle("hidden");
-    if (!elements.taskForm.classList.contains("hidden")) document.getElementById("taskName").focus();
+  authForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    authError.textContent = "";
+    const name = normalize(document.getElementById("authUsername").value);
+    const password = document.getElementById("authPassword").value;
+    if (name.length < 3 || !/^[a-z0-9_-]+$/.test(name)) {
+      authError.textContent = "Nazwa musi mieć 3 znaki i może zawierać litery, cyfry, _ i -.";
+      return;
+    }
+    if (password.length < 6) { authError.textContent = "Hasło musi mieć co najmniej 6 znaków."; return; }
+
+    const rpcName = authMode === "login" ? "custom_login" : "custom_register";
+    const { data, error } = await client.rpc(rpcName, { p_username: name, p_password: password });
+    if (error) { authError.textContent = errorMessage(error); return; }
+    if (!data || data.error || !data.token) { authError.textContent = data?.error || "Nie udało się rozpocząć sesji."; return; }
+    token = data.token;
+    localStorage.setItem(sessionKey, token);
+    try { await loadState(); setLoggedIn(true); render(); }
+    catch (loadError) { authError.textContent = errorMessage(loadError); }
   });
 
-  document.getElementById("showRewardForm").addEventListener("click", () => {
-    resetRewardForm();
-    elements.rewardForm.classList.toggle("hidden");
-    if (!elements.rewardForm.classList.contains("hidden")) document.getElementById("rewardName").focus();
+  document.getElementById("signOut").addEventListener("click", () => {
+    localStorage.removeItem(sessionKey);
+    token = null;
+    setLoggedIn(false);
   });
 
-  document.querySelectorAll("[data-cancel]").forEach(button => {
-    button.addEventListener("click", () => {
-      if (button.dataset.cancel === "task") resetTaskForm();
-      else resetRewardForm();
-      button.closest("form").classList.add("hidden");
-    });
-  });
+  document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(item => item.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(panel => panel.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById(`${tab.dataset.tab}-panel`).classList.add("active");
+  }));
 
-  elements.taskForm.addEventListener("submit", event => {
+  document.getElementById("showTaskForm").addEventListener("click", () => { resetTaskForm(); taskForm.classList.toggle("hidden"); });
+  document.getElementById("showRewardForm").addEventListener("click", () => { resetRewardForm(); rewardForm.classList.toggle("hidden"); });
+  document.querySelectorAll("[data-cancel]").forEach(button => button.addEventListener("click", () => { button.dataset.cancel === "task" ? resetTaskForm() : resetRewardForm(); button.closest("form").classList.add("hidden"); }));
+
+  taskForm.addEventListener("submit", async event => {
     event.preventDefault();
     const id = document.getElementById("taskId").value;
     const name = document.getElementById("taskName").value.trim();
     const points = Number(document.getElementById("taskPoints").value);
-    if (!name || !Number.isFinite(points) || points < 1) return;
-
-    if (id) {
-      const task = state.tasks.find(item => item.id === id);
-      if (task) Object.assign(task, { name, points });
-      toast("Zadanie zaktualizowane");
-    } else {
-      state.tasks.push({ id: uid(), name, points, completed: 0 });
-      toast("Zadanie dodane");
-    }
-    resetTaskForm();
-    elements.taskForm.classList.add("hidden");
-    save();
-    render();
+    if (!name || points < 1) return;
+    if (id) { const task = state.tasks.find(item => item.id === id); if (task) Object.assign(task, { name, points }); }
+    else state.tasks.unshift({ id: uid(), name, points, completed: 0 });
+    taskForm.classList.add("hidden");
+    try { await saveState(); render(); toast(id ? "Zadanie zaktualizowane" : "Zadanie dodane"); } catch (error) { toast(errorMessage(error)); }
   });
 
-  elements.rewardForm.addEventListener("submit", event => {
+  rewardForm.addEventListener("submit", async event => {
     event.preventDefault();
     const id = document.getElementById("rewardId").value;
     const name = document.getElementById("rewardName").value.trim();
     const cost = Number(document.getElementById("rewardCost").value);
-    if (!name || !Number.isFinite(cost) || cost < 1) return;
-
-    if (id) {
-      const reward = state.rewards.find(item => item.id === id);
-      if (reward) Object.assign(reward, { name, cost });
-      toast("Nagroda zaktualizowana");
-    } else {
-      state.rewards.push({ id: uid(), name, cost });
-      toast("Nagroda dodana");
-    }
-    resetRewardForm();
-    elements.rewardForm.classList.add("hidden");
-    save();
-    render();
+    if (!name || cost < 1) return;
+    if (id) { const reward = state.rewards.find(item => item.id === id); if (reward) Object.assign(reward, { name, cost }); }
+    else state.rewards.unshift({ id: uid(), name, cost });
+    rewardForm.classList.add("hidden");
+    try { await saveState(); render(); toast(id ? "Nagroda zaktualizowana" : "Nagroda dodana"); } catch (error) { toast(errorMessage(error)); }
   });
 
-  elements.tasksList.addEventListener("click", event => {
+  document.getElementById("tasksList").addEventListener("click", async event => {
     const complete = event.target.closest("[data-complete-task]");
     if (complete) {
       const task = state.tasks.find(item => item.id === complete.dataset.completeTask);
       if (!task) return;
-      task.completed = (task.completed || 0) + 1;
-      state.points += task.points;
-      addHistory(`Wykonano: ${task.name}`, task.points);
-      save();
-      render();
-      toast(`+${task.points} pkt`);
+      task.completed = (task.completed || 0) + 1; state.points += task.points; addHistory(`Wykonano: ${task.name}`, task.points);
+      try { await saveState(); render(); toast(`+${task.points} pkt`); } catch (error) { toast(errorMessage(error)); }
       return;
     }
-
     const edit = event.target.closest("[data-edit-task]");
     if (edit) {
       const task = state.tasks.find(item => item.id === edit.dataset.editTask);
-      if (!task) return;
-      document.getElementById("taskId").value = task.id;
-      document.getElementById("taskName").value = task.name;
-      document.getElementById("taskPoints").value = task.points;
-      document.getElementById("taskSubmit").textContent = "Zapisz";
-      elements.taskForm.classList.remove("hidden");
-      document.getElementById("taskName").focus();
-      return;
+      document.getElementById("taskId").value = task.id; document.getElementById("taskName").value = task.name; document.getElementById("taskPoints").value = task.points;
+      document.getElementById("taskSubmit").textContent = "Zapisz"; taskForm.classList.remove("hidden"); return;
     }
-
     const remove = event.target.closest("[data-delete-task]");
-    if (remove && confirm("Usunąć to zadanie?")) {
-      state.tasks = state.tasks.filter(item => item.id !== remove.dataset.deleteTask);
-      save();
-      render();
-      toast("Zadanie usunięte");
-    }
+    if (remove && confirm("Usunąć to zadanie?")) { state.tasks = state.tasks.filter(item => item.id !== remove.dataset.deleteTask); try { await saveState(); render(); } catch (error) { toast(errorMessage(error)); } }
   });
 
-  elements.rewardsList.addEventListener("click", event => {
+  document.getElementById("rewardsList").addEventListener("click", async event => {
     const redeem = event.target.closest("[data-redeem]");
     if (redeem) {
       const reward = state.rewards.find(item => item.id === redeem.dataset.redeem);
-      if (!reward || state.points < reward.cost) return;
-      if (!confirm(`Odbierać nagrodę „${reward.name}” za ${reward.cost} pkt?`)) return;
-      state.points -= reward.cost;
-      addHistory(`Odebrano: ${reward.name}`, -reward.cost);
-      save();
-      render();
-      toast("Nagroda odebrana");
+      if (!reward || state.points < reward.cost || !confirm(`Odbierać nagrodę „${reward.name}” za ${reward.cost} pkt?`)) return;
+      state.points -= reward.cost; addHistory(`Odebrano: ${reward.name}`, -reward.cost);
+      try { await saveState(); render(); toast("Nagroda odebrana"); } catch (error) { toast(errorMessage(error)); }
       return;
     }
-
     const edit = event.target.closest("[data-edit-reward]");
     if (edit) {
       const reward = state.rewards.find(item => item.id === edit.dataset.editReward);
-      if (!reward) return;
-      document.getElementById("rewardId").value = reward.id;
-      document.getElementById("rewardName").value = reward.name;
-      document.getElementById("rewardCost").value = reward.cost;
-      document.getElementById("rewardSubmit").textContent = "Zapisz";
-      elements.rewardForm.classList.remove("hidden");
-      document.getElementById("rewardName").focus();
-      return;
+      document.getElementById("rewardId").value = reward.id; document.getElementById("rewardName").value = reward.name; document.getElementById("rewardCost").value = reward.cost;
+      document.getElementById("rewardSubmit").textContent = "Zapisz"; rewardForm.classList.remove("hidden"); return;
     }
-
     const remove = event.target.closest("[data-delete-reward]");
-    if (remove && confirm("Usunąć tę nagrodę?")) {
-      state.rewards = state.rewards.filter(item => item.id !== remove.dataset.deleteReward);
-      save();
-      render();
-      toast("Nagroda usunięta");
-    }
+    if (remove && confirm("Usunąć tę nagrodę?")) { state.rewards = state.rewards.filter(item => item.id !== remove.dataset.deleteReward); try { await saveState(); render(); } catch (error) { toast(errorMessage(error)); } }
   });
 
-  document.getElementById("clearHistory").addEventListener("click", () => {
-    if (state.history.length && confirm("Wyczyścić historię?")) {
-      state.history = [];
-      save();
-      render();
-      toast("Historia wyczyszczona");
-    }
+  document.getElementById("clearHistory").addEventListener("click", async () => {
+    if (state.history.length && confirm("Wyczyścić historię?")) { state.history = []; try { await saveState(); render(); } catch (error) { toast(errorMessage(error)); } }
   });
 
-  render();
+  (async () => {
+    if (!token) { setLoggedIn(false); return; }
+    try { await loadState(); setLoggedIn(true); render(); }
+    catch (error) { localStorage.removeItem(sessionKey); token = null; setLoggedIn(false); authError.textContent = errorMessage(error); }
+  })();
 })();

@@ -7,16 +7,41 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main class="app-shell">
+  <section class="auth-screen" id="authScreen">
+    <div class="auth-card">
+      <p class="eyebrow">Moje punkty</p>
+      <h1>Zaloguj się</h1>
+      <p class="auth-description">Zaloguj się nazwą użytkownika i hasłem, aby synchronizować dane między urządzeniami.</p>
+      <form id="authForm">
+        <label>Nazwa użytkownika
+          <input id="authUsername" required minlength="3" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9_-]+" placeholder="np. jan_kowalski">
+        </label>
+        <label>Hasło
+          <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="Minimum 6 znaków">
+        </label>
+        <button class="primary auth-submit" type="submit" id="authSubmit">Zaloguj się</button>
+      </form>
+      <p class="auth-error" id="authError" role="alert"></p>
+      <button class="auth-switch" type="button" id="authSwitch">Nie masz konta? Zarejestruj się</button>
+    </div>
+  </section>
+
+  <main class="app-shell hidden" id="appShell">
     <header class="topbar">
       <div>
         <p class="eyebrow">System motywacyjny</p>
         <h1>Moje punkty</h1>
       </div>
-      <div class="score-card" aria-live="polite">
-        <span>Saldo</span>
-        <strong id="pointsBalance">0</strong>
-        <small>pkt</small>
+      <div class="account-area">
+        <div class="score-card" aria-live="polite">
+          <span>Saldo</span>
+          <strong id="pointsBalance">0</strong>
+          <small>pkt</small>
+        </div>
+        <div class="account-row">
+          <span id="accountName"></span>
+          <button class="ghost" id="signOut" type="button">Wyloguj</button>
+        </div>
       </div>
     </header>
 
@@ -91,6 +116,8 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

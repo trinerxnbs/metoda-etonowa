@@ -1,14 +1,11 @@
 # Moje punkty
 
-Prosta aplikacja webowa do prowadzenia systemu punktowego:
-- dodawanie, edytowanie i usuwanie zadań powtarzalnych,
-- własna liczba punktów za wykonanie zadania,
-- dodawanie nagród i własny koszt w punktach,
-- odbieranie nagród po uzbieraniu wymaganej liczby punktów,
-- historia wykonanych zadań i odebranych nagród.
-
-Dane są zapisywane lokalnie w przeglądarce (`localStorage`).
+Aplikacja do prowadzenia systemu punktowego z logowaniem nazwą użytkownika i hasłem oraz synchronizacją Supabase.
 
 ## Uruchomienie
 
-Otwórz plik `index.html` w przeglądarce. Nie są wymagane dodatkowe zależności ani instalacja.
+1. W Supabase Dashboard otwórz **SQL Editor** i uruchom [supabase.sql](./supabase.sql).
+2. Uruchom aplikację przez lokalny serwer HTTP, np. Live Server.
+3. Zarejestruj konto nazwą użytkownika i hasłem.
+
+Dane są synchronizowane w Supabase. Hasła są haszowane bcrypt, a tabele danych nie są dostępne bezpośrednio dla klienta (klient korzysta z funkcji SQL).
