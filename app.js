@@ -25,11 +25,25 @@
   function uid() { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
   function formatDate(value) { return new Intl.DateTimeFormat("pl-PL", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)); }
 
-  function toast(message) {
-    toastEl.textContent = message;
+  function toast(message, actionLabel, actionCallback) {
+    toastEl.replaceChildren();
+    const messageEl = document.createElement("span");
+    messageEl.textContent = message;
+    toastEl.appendChild(messageEl);
+    if (actionLabel && actionCallback) {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "toast-action";
+      action.textContent = actionLabel;
+      action.addEventListener("click", () => {
+        toastEl.classList.remove("show");
+        Promise.resolve(actionCallback()).catch(error => toast(errorMessage(error)));
+      });
+      toastEl.appendChild(action);
+    }
     toastEl.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), actionCallback ? 5000 : 2200);
   }
 
   function setLoggedIn(loggedIn) {
@@ -77,7 +91,10 @@
       <article class="item-card"><div><h3>${escapeHtml(task.name)}</h3><span class="points-label">+${Number(task.points).toLocaleString("pl-PL")} pkt</span>
       ${task.completed ? `<div class="task-count">Wykonano: ${task.completed}×</div>` : ""}</div>
       <div class="card-actions"><button class="icon-button" type="button" data-edit-task="${task.id}">✎</button><button class="icon-button" type="button" data-delete-task="${task.id}">×</button></div>
-      <button class="complete-button" type="button" data-complete-task="${task.id}">Wykonane</button></article>`).join("");
+      <div class="task-buttons">
+        <button class="complete-button" type="button" data-complete-task="${task.id}">Wykonane</button>
+        <button class="undo-button" type="button" data-undo-task="${task.id}" ${(task.completed || 0) < 1 ? "disabled" : ""}>Cofnij</button>
+      </div></article>`).join("");
   }
 
   function renderRewards() {
@@ -95,9 +112,11 @@
     list.innerHTML = state.history.map(entry => `<div class="history-item"><span>${escapeHtml(entry.text)}</span><strong class="${entry.amount > 0 ? "positive" : "negative"}">${entry.amount > 0 ? "+" : ""}${entry.amount} pkt</strong><time datetime="${entry.date}">${formatDate(entry.date)}</time></div>`).join("");
   }
 
-  function addHistory(text, amount) {
-    state.history.unshift({ id: uid(), text, amount, date: new Date().toISOString() });
+  function addHistory(text, amount, taskId) {
+    const entry = { id: uid(), text, amount, date: new Date().toISOString(), ...(taskId ? { taskId } : {}) };
+    state.history.unshift(entry);
     state.history = state.history.slice(0, 100);
+    return entry;
   }
 
   function resetTaskForm() {
@@ -187,8 +206,48 @@
     if (complete) {
       const task = state.tasks.find(item => item.id === complete.dataset.completeTask);
       if (!task) return;
-      task.completed = (task.completed || 0) + 1; state.points += task.points; addHistory(`Wykonano: ${task.name}`, task.points);
-      try { await saveState(); render(); toast(`+${task.points} pkt`); } catch (error) { toast(errorMessage(error)); }
+      const previousCompleted = task.completed || 0;
+      task.completed = previousCompleted + 1;
+      state.points += task.points;
+      const historyEntry = addHistory(`Wykonano: ${task.name}`, task.points, task.id);
+      try {
+        await saveState();
+        render();
+        toast("Wykonano");
+      } catch (error) {
+        task.completed = previousCompleted;
+        state.points -= task.points;
+        state.history = state.history.filter(item => item.id !== historyEntry.id);
+        render();
+        toast(errorMessage(error));
+      }
+      return;
+    }
+    const undo = event.target.closest("[data-undo-task]");
+    if (undo) {
+      const task = state.tasks.find(item => item.id === undo.dataset.undoTask);
+      if (!task || (task.completed || 0) < 1) return;
+      const previousCompleted = task.completed || 0;
+      const previousPoints = state.points;
+      let historyIndex = state.history.findIndex(item => item.taskId === task.id);
+      if (historyIndex === -1) {
+        historyIndex = state.history.findIndex(item => item.text === `Wykonano: ${task.name}` && item.amount === task.points);
+      }
+      const historyEntry = historyIndex !== -1 ? state.history[historyIndex] : null;
+      task.completed = Math.max(0, previousCompleted - 1);
+      state.points -= task.points;
+      if (historyIndex !== -1) state.history.splice(historyIndex, 1);
+      try {
+        await saveState();
+        render();
+        toast("Wykonanie cofnięte");
+      } catch (error) {
+        task.completed = previousCompleted;
+        state.points = previousPoints;
+        if (historyEntry) state.history.splice(historyIndex, 0, historyEntry);
+        render();
+        toast(errorMessage(error));
+      }
       return;
     }
     const edit = event.target.closest("[data-edit-task]");

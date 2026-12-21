@@ -220,8 +220,37 @@ h2 { margin-bottom: 0; font-size: 1.6rem; }
 .card-actions { display: flex; align-items: start; gap: 6px; }
 .icon-button { padding: 7px 9px; background: transparent; color: var(--muted); }
 .icon-button:hover { background: var(--surface-2); color: var(--text); }
-.complete-button { align-self: end; background: var(--good); color: #06251a; }
+.complete-button { align-self: end; }
 .complete-button:disabled { cursor: not-allowed; opacity: .45; }
+.task-buttons {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+}
+.task-buttons .complete-button,
+.task-buttons .undo-button {
+  background: var(--accent);
+  color: #241604;
+}
+.task-buttons .complete-button:hover,
+.task-buttons .undo-button:hover { background: #fbbf24; }
+.task-buttons .undo-button:disabled { cursor: not-allowed; opacity: .45; }
+.undo-button {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 800;
+}
+.item-card [data-complete-task] {
+  background: var(--accent);
+  color: #241604;
+}
+.item-card [data-complete-task]:hover { background: #fbbf24; }
+.item-card [data-redeem] {
+  background: var(--accent);
+  color: #241604;
+}
+.item-card [data-redeem]:hover:not(:disabled) { background: #fbbf24; }
 
 .empty {
   grid-column: 1 / -1;
@@ -251,6 +280,9 @@ h2 { margin-bottom: 0; font-size: 1.6rem; }
   left: 50%;
   bottom: 24px;
   transform: translate(-50%, 20px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 11px 16px;
   border-radius: 10px;
   background: #f9fafb;
@@ -260,7 +292,16 @@ h2 { margin-bottom: 0; font-size: 1.6rem; }
   pointer-events: none;
   transition: .2s ease;
 }
-.toast.show { transform: translate(-50%, 0); opacity: 1; }
+.toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.toast-action {
+  border: 0;
+  border-radius: 7px;
+  padding: 5px 8px;
+  background: var(--accent);
+  color: #241604;
+  font: inherit;
+  cursor: pointer;
+}
 
 @media (max-width: 680px) {
   .app-shell { width: min(100% - 20px, 980px); padding-top: 20px; }
