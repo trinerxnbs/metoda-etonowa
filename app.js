@@ -66,7 +66,8 @@
       })) : [],
       rewards: Array.isArray(data.rewards) ? data.rewards.map(reward => ({
         ...reward,
-        cost: Math.min(maxPoints, Math.max(1, Number(reward.cost) || 1))
+        cost: Math.min(maxPoints, Math.max(1, Number(reward.cost) || 1)),
+        redeemed: Math.max(0, Number(reward.redeemed) || 0)
       })) : [],
       history: Array.isArray(data.history) ? data.history : []
     };
@@ -111,7 +112,10 @@
     list.innerHTML = state.rewards.map(reward => `
       <article class="item-card"><div><h3>${escapeHtml(reward.name)}</h3><span class="points-label points-with-arrow">${Number(reward.cost).toLocaleString("pl-PL")}<img class="level-up-arrow" src="assets/level-up-arrow.png" alt=""></span></div>
       <div class="card-actions"><button class="icon-button" type="button" data-edit-reward="${reward.id}">✎</button><button class="icon-button" type="button" data-delete-reward="${reward.id}">×</button></div>
-      <button class="complete-button" type="button" data-redeem="${reward.id}" ${state.points < reward.cost ? "disabled" : ""}>Odbierz</button></article>`).join("");
+      <div class="task-buttons">
+        <button class="complete-button" type="button" data-redeem="${reward.id}" ${state.points < reward.cost ? "disabled" : ""}>Odbierz</button>
+        <button class="undo-button" type="button" data-undo-reward="${reward.id}" ${(reward.redeemed || 0) < 1 ? "disabled" : ""}>Cofnij</button>
+      </div></article>`).join("");
   }
 
   function renderHistory() {
@@ -120,8 +124,8 @@
     list.innerHTML = state.history.map(entry => `<div class="history-item"><span>${escapeHtml(entry.text)}</span><strong class="${entry.amount > 0 ? "positive" : "negative"} history-with-arrow">${entry.amount > 0 ? "+" : ""}${entry.amount}<img class="level-up-arrow" src="assets/level-up-arrow.png" alt=""></strong><time datetime="${entry.date}">${formatDate(entry.date)}</time></div>`).join("");
   }
 
-  function addHistory(text, amount, taskId) {
-    const entry = { id: uid(), text, amount, date: new Date().toISOString(), ...(taskId ? { taskId } : {}) };
+  function addHistory(text, amount, taskId, rewardId) {
+    const entry = { id: uid(), text, amount, date: new Date().toISOString(), ...(taskId ? { taskId } : {}), ...(rewardId ? { rewardId } : {}) };
     state.history.unshift(entry);
     state.history = state.history.slice(0, 100);
     return entry;
@@ -233,7 +237,7 @@
     const cost = Number(document.getElementById("rewardCost").value);
     if (!name || cost < 1 || cost > maxPoints) return;
     if (id) { const reward = state.rewards.find(item => item.id === id); if (reward) Object.assign(reward, { name, cost }); }
-    else state.rewards.unshift({ id: uid(), name, cost });
+    else state.rewards.unshift({ id: uid(), name, cost, redeemed: 0 });
     rewardForm.classList.add("hidden");
     try { await saveState(); render(); toast(id ? "Nagroda zaktualizowana" : "Nagroda dodana"); } catch (error) { toast(errorMessage(error)); }
   });
@@ -303,9 +307,44 @@
     const redeem = event.target.closest("[data-redeem]");
     if (redeem) {
       const reward = state.rewards.find(item => item.id === redeem.dataset.redeem);
-      if (!reward || state.points < reward.cost || !confirm(`Odbierać nagrodę „${reward.name}” za ${reward.cost} strzałki w górę?`)) return;
-      state.points -= reward.cost; addHistory(`Odebrano: ${reward.name}`, -reward.cost);
-      try { await saveState(); render(); toast("Nagroda odebrana"); } catch (error) { toast(errorMessage(error)); }
+      if (!reward || state.points < reward.cost) return;
+      const previousPoints = state.points;
+      const previousRedeemed = reward.redeemed || 0;
+      state.points -= reward.cost;
+      reward.redeemed = (reward.redeemed || 0) + 1;
+      const historyEntry = addHistory(`Odebrano: ${reward.name}`, -reward.cost, null, reward.id);
+      try { await saveState(); render(); toast("Nagroda odebrana"); }
+      catch (error) {
+        state.points = previousPoints;
+        reward.redeemed = previousRedeemed;
+        state.history = state.history.filter(item => item.id !== historyEntry.id);
+        render();
+        toast(errorMessage(error));
+      }
+      return;
+    }
+    const undoReward = event.target.closest("[data-undo-reward]");
+    if (undoReward) {
+      const reward = state.rewards.find(item => item.id === undoReward.dataset.undoReward);
+      if (!reward || (reward.redeemed || 0) < 1) return;
+      let historyIndex = state.history.findIndex(item => item.rewardId === reward.id);
+      if (historyIndex === -1) {
+        historyIndex = state.history.findIndex(item => item.text === `Odebrano: ${reward.name}` && item.amount === -reward.cost);
+      }
+      const historyEntry = historyIndex !== -1 ? state.history[historyIndex] : null;
+      const previousPoints = state.points;
+      const previousRedeemed = reward.redeemed || 0;
+      reward.redeemed = Math.max(0, previousRedeemed - 1);
+      state.points = Math.min(maxPoints, state.points + reward.cost);
+      if (historyIndex !== -1) state.history.splice(historyIndex, 1);
+      try { await saveState(); render(); toast("Odbiór nagrody cofnięty"); }
+      catch (error) {
+        reward.redeemed = previousRedeemed;
+        state.points = previousPoints;
+        if (historyEntry) state.history.splice(historyIndex, 0, historyEntry);
+        render();
+        toast(errorMessage(error));
+      }
       return;
     }
     const edit = event.target.closest("[data-edit-reward]");
