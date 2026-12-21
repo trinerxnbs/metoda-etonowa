@@ -140,6 +140,13 @@ h2 { margin-bottom: 0; font-size: 1.6rem; }
 .score-value { display: flex; align-items: baseline; justify-content: center; }
 .score-card strong { color: var(--accent); font-size: 2.2rem; line-height: 1; }
 .score-card small { margin-left: 3px; }
+.score-card .score-limit {
+  display: block;
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: .68rem;
+  font-weight: 700;
+}
 .level-up-arrow {
   width: 14px;
   height: 14px;

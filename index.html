@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Level Up System</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261221">
 </head>
 <body>
   <section class="auth-screen" id="authScreen">
@@ -39,6 +39,7 @@
             <strong id="pointsBalance">0</strong>
             <img class="level-up-arrow score-arrow" src="assets/level-up-arrow.png" alt="Strzałki w górę">
           </div>
+          <small class="score-limit">max 99 999</small>
         </div>
         <div class="account-row">
           <span id="accountName"></span>
@@ -68,7 +69,7 @@
           <input id="taskName" required maxlength="80" placeholder="np. Sprzątanie pokoju">
         </label>
         <label>Punkty za wykonanie
-          <input id="taskPoints" required type="number" min="1" max="100000" step="1" placeholder="10">
+          <input id="taskPoints" required type="number" min="1" max="99999" step="1" inputmode="numeric" placeholder="10">
         </label>
         <div class="form-actions">
           <button class="primary" type="submit" id="taskSubmit">Dodaj zadanie</button>
@@ -94,7 +95,7 @@
           <input id="rewardName" required maxlength="80" placeholder="np. 30 minut gry">
         </label>
         <label>Koszt
-          <input id="rewardCost" required type="number" min="1" max="100000" step="1" placeholder="50">
+          <input id="rewardCost" required type="number" min="1" max="99999" step="1" inputmode="numeric" placeholder="50">
         </label>
         <div class="form-actions">
           <button class="primary" type="submit" id="rewardSubmit">Dodaj nagrodę</button>
@@ -119,7 +120,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=20261221"></script>
+  <script src="app.js?v=20261221"></script>
 </body>
 </html>

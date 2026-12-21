@@ -4,6 +4,7 @@
   const config = window.APP_CONFIG;
   const client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
   const sessionKey = "moje-punkty-session";
+  const maxPoints = 99999;
   let token = localStorage.getItem(sessionKey);
   let username = "";
   let authMode = "login";
@@ -57,9 +58,15 @@
     if (!data || data.error) throw new Error(data?.error || "Sesja wygasła.");
     username = data.username || "";
     state = {
-      points: Number(data.points) || 0,
-      tasks: Array.isArray(data.tasks) ? data.tasks : [],
-      rewards: Array.isArray(data.rewards) ? data.rewards : [],
+      points: Math.min(maxPoints, Math.max(0, Number(data.points) || 0)),
+      tasks: Array.isArray(data.tasks) ? data.tasks.map(task => ({
+        ...task,
+        points: Math.min(maxPoints, Math.max(1, Number(task.points) || 1))
+      })) : [],
+      rewards: Array.isArray(data.rewards) ? data.rewards.map(reward => ({
+        ...reward,
+        cost: Math.min(maxPoints, Math.max(1, Number(reward.cost) || 1))
+      })) : [],
       history: Array.isArray(data.history) ? data.history : []
     };
   }
@@ -67,7 +74,7 @@
   async function saveState() {
     const { data, error } = await client.rpc("custom_save_state", {
       p_token: token,
-      p_points: state.points,
+      p_points: Math.min(maxPoints, Math.max(0, state.points)),
       p_tasks: state.tasks,
       p_rewards: state.rewards,
       p_history: state.history
@@ -131,6 +138,30 @@
     document.getElementById("rewardSubmit").textContent = "Dodaj nagrodę";
   }
 
+  document.querySelectorAll("#taskPoints, #rewardCost").forEach(input => {
+    input.addEventListener("keydown", event => {
+      const isDigit = /^[0-9]$/.test(event.key);
+      if (!isDigit) return;
+
+      const selectedLength = Math.abs((input.selectionEnd || 0) - (input.selectionStart || 0));
+      const currentLength = input.value.replace(/\D/g, "").length;
+      if (currentLength - selectedLength >= 5) event.preventDefault();
+    });
+
+    input.addEventListener("paste", event => {
+      const pasted = (event.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "");
+      const selectedLength = Math.abs((input.selectionEnd || 0) - (input.selectionStart || 0));
+      if (input.value.replace(/\D/g, "").length - selectedLength + pasted.length > 5) {
+        event.preventDefault();
+      }
+    });
+
+    input.addEventListener("input", () => {
+      const digits = input.value.replace(/\D/g, "").slice(0, 5);
+      input.value = digits === "" ? "" : String(Math.min(Number(digits), maxPoints));
+    });
+  });
+
   authSwitch.addEventListener("click", () => {
     authMode = authMode === "login" ? "signup" : "login";
     document.querySelector(".auth-card h1").textContent = authMode === "login" ? "Zaloguj się" : "Utwórz konto";
@@ -182,7 +213,7 @@
     const id = document.getElementById("taskId").value;
     const name = document.getElementById("taskName").value.trim();
     const points = Number(document.getElementById("taskPoints").value);
-    if (!name || points < 1) return;
+    if (!name || points < 1 || points > maxPoints) return;
     if (id) { const task = state.tasks.find(item => item.id === id); if (task) Object.assign(task, { name, points }); }
     else state.tasks.unshift({ id: uid(), name, points, completed: 0 });
     taskForm.classList.add("hidden");
@@ -194,7 +225,7 @@
     const id = document.getElementById("rewardId").value;
     const name = document.getElementById("rewardName").value.trim();
     const cost = Number(document.getElementById("rewardCost").value);
-    if (!name || cost < 1) return;
+    if (!name || cost < 1 || cost > maxPoints) return;
     if (id) { const reward = state.rewards.find(item => item.id === id); if (reward) Object.assign(reward, { name, cost }); }
     else state.rewards.unshift({ id: uid(), name, cost });
     rewardForm.classList.add("hidden");
@@ -207,16 +238,18 @@
       const task = state.tasks.find(item => item.id === complete.dataset.completeTask);
       if (!task) return;
       const previousCompleted = task.completed || 0;
+      const previousPoints = state.points;
+      const awardedPoints = Math.min(task.points, maxPoints - previousPoints);
       task.completed = previousCompleted + 1;
-      state.points += task.points;
-      const historyEntry = addHistory(`Wykonano: ${task.name}`, task.points, task.id);
+      state.points = Math.min(maxPoints, previousPoints + task.points);
+      const historyEntry = addHistory(`Wykonano: ${task.name}`, awardedPoints, task.id);
       try {
         await saveState();
         render();
         toast("Wykonano");
       } catch (error) {
         task.completed = previousCompleted;
-        state.points -= task.points;
+        state.points = previousPoints;
         state.history = state.history.filter(item => item.id !== historyEntry.id);
         render();
         toast(errorMessage(error));
@@ -235,7 +268,7 @@
       }
       const historyEntry = historyIndex !== -1 ? state.history[historyIndex] : null;
       task.completed = Math.max(0, previousCompleted - 1);
-      state.points -= task.points;
+      state.points = Math.max(0, state.points - (historyEntry ? historyEntry.amount : task.points));
       if (historyIndex !== -1) state.history.splice(historyIndex, 1);
       try {
         await saveState();
