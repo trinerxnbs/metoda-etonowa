@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moje punkty</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">System motywacyjny</p>
+        <h1>Moje punkty</h1>
+      </div>
+      <div class="score-card" aria-live="polite">
+        <span>Saldo</span>
+        <strong id="pointsBalance">0</strong>
+        <small>pkt</small>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Sekcje aplikacji">
+      <button class="tab active" data-tab="tasks" type="button">Zadania</button>
+      <button class="tab" data-tab="rewards" type="button">Nagrody</button>
+      <button class="tab" data-tab="history" type="button">Historia</button>
+    </nav>
+
+    <section class="panel active" id="tasks-panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Powtarzalne</p>
+          <h2>Zadania</h2>
+        </div>
+        <button class="primary" id="showTaskForm" type="button">+ Dodaj zadanie</button>
+      </div>
+
+      <form class="item-form hidden" id="taskForm">
+        <input type="hidden" id="taskId">
+        <label>Nazwa zadania
+          <input id="taskName" required maxlength="80" placeholder="np. Sprzątanie pokoju">
+        </label>
+        <label>Punkty za wykonanie
+          <input id="taskPoints" required type="number" min="1" max="100000" step="1" placeholder="10">
+        </label>
+        <div class="form-actions">
+          <button class="primary" type="submit" id="taskSubmit">Dodaj zadanie</button>
+          <button class="ghost" type="button" data-cancel="task">Anuluj</button>
+        </div>
+      </form>
+
+      <div class="items-grid" id="tasksList"></div>
+    </section>
+
+    <section class="panel" id="rewards-panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Na wymianę</p>
+          <h2>Nagrody</h2>
+        </div>
+        <button class="primary" id="showRewardForm" type="button">+ Dodaj nagrodę</button>
+      </div>
+
+      <form class="item-form hidden" id="rewardForm">
+        <input type="hidden" id="rewardId">
+        <label>Nazwa nagrody
+          <input id="rewardName" required maxlength="80" placeholder="np. 30 minut gry">
+        </label>
+        <label>Koszt
+          <input id="rewardCost" required type="number" min="1" max="100000" step="1" placeholder="50">
+        </label>
+        <div class="form-actions">
+          <button class="primary" type="submit" id="rewardSubmit">Dodaj nagrodę</button>
+          <button class="ghost" type="button" data-cancel="reward">Anuluj</button>
+        </div>
+      </form>
+
+      <div class="items-grid" id="rewardsList"></div>
+    </section>
+
+    <section class="panel" id="history-panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Ostatnie działania</p>
+          <h2>Historia</h2>
+        </div>
+        <button class="ghost danger-text" id="clearHistory" type="button">Wyczyść historię</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
