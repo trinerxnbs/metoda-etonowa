@@ -168,6 +168,7 @@
     document.querySelector(".auth-card h1").textContent = authMode === "login" ? "Zaloguj się" : "Utwórz konto";
     document.getElementById("authSubmit").textContent = authMode === "login" ? "Zaloguj się" : "Zarejestruj się";
     authSwitch.textContent = authMode === "login" ? "Nie masz konta? Zarejestruj się" : "Masz konto? Zaloguj się";
+    document.getElementById("authUsername").placeholder = "np. Jan_Nowak";
     authError.textContent = "";
   });
 
@@ -176,6 +177,10 @@
     authError.textContent = "";
     const name = normalize(document.getElementById("authUsername").value);
     const password = document.getElementById("authPassword").value;
+    if (name === "jan_nowak") {
+      authError.textContent = "To przykład gamoniu!";
+      return;
+    }
     if (name.length < 3 || !/^[a-z0-9_-]+$/.test(name)) {
       authError.textContent = "Nazwa musi mieć 3 znaki i może zawierać litery, cyfry, _ i -.";
       return;
