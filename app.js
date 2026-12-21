@@ -88,7 +88,7 @@
     const list = document.getElementById("tasksList");
     if (!state.tasks.length) { list.innerHTML = '<div class="empty">Nie masz jeszcze zadań. Dodaj pierwsze zadanie.</div>'; return; }
     list.innerHTML = state.tasks.map(task => `
-      <article class="item-card"><div><h3>${escapeHtml(task.name)}</h3><span class="points-label">+${Number(task.points).toLocaleString("pl-PL")} pkt</span>
+      <article class="item-card"><div><h3>${escapeHtml(task.name)}</h3><span class="points-label points-with-arrow">+${Number(task.points).toLocaleString("pl-PL")}<img class="level-up-arrow" src="assets/level-up-arrow.png" alt=""></span>
       ${task.completed ? `<div class="task-count">Wykonano: ${task.completed}×</div>` : ""}</div>
       <div class="card-actions"><button class="icon-button" type="button" data-edit-task="${task.id}">✎</button><button class="icon-button" type="button" data-delete-task="${task.id}">×</button></div>
       <div class="task-buttons">
@@ -101,7 +101,7 @@
     const list = document.getElementById("rewardsList");
     if (!state.rewards.length) { list.innerHTML = '<div class="empty">Nie masz jeszcze nagród. Dodaj pierwszą nagrodę.</div>'; return; }
     list.innerHTML = state.rewards.map(reward => `
-      <article class="item-card"><div><h3>${escapeHtml(reward.name)}</h3><span class="points-label">${Number(reward.cost).toLocaleString("pl-PL")} pkt</span></div>
+      <article class="item-card"><div><h3>${escapeHtml(reward.name)}</h3><span class="points-label points-with-arrow">${Number(reward.cost).toLocaleString("pl-PL")}<img class="level-up-arrow" src="assets/level-up-arrow.png" alt=""></span></div>
       <div class="card-actions"><button class="icon-button" type="button" data-edit-reward="${reward.id}">✎</button><button class="icon-button" type="button" data-delete-reward="${reward.id}">×</button></div>
       <button class="complete-button" type="button" data-redeem="${reward.id}" ${state.points < reward.cost ? "disabled" : ""}>Odbierz</button></article>`).join("");
   }
@@ -109,7 +109,7 @@
   function renderHistory() {
     const list = document.getElementById("historyList");
     if (!state.history.length) { list.innerHTML = '<div class="empty">Historia jest pusta.</div>'; return; }
-    list.innerHTML = state.history.map(entry => `<div class="history-item"><span>${escapeHtml(entry.text)}</span><strong class="${entry.amount > 0 ? "positive" : "negative"}">${entry.amount > 0 ? "+" : ""}${entry.amount} pkt</strong><time datetime="${entry.date}">${formatDate(entry.date)}</time></div>`).join("");
+    list.innerHTML = state.history.map(entry => `<div class="history-item"><span>${escapeHtml(entry.text)}</span><strong class="${entry.amount > 0 ? "positive" : "negative"} history-with-arrow">${entry.amount > 0 ? "+" : ""}${entry.amount}<img class="level-up-arrow" src="assets/level-up-arrow.png" alt=""></strong><time datetime="${entry.date}">${formatDate(entry.date)}</time></div>`).join("");
   }
 
   function addHistory(text, amount, taskId) {
@@ -264,7 +264,7 @@
     const redeem = event.target.closest("[data-redeem]");
     if (redeem) {
       const reward = state.rewards.find(item => item.id === redeem.dataset.redeem);
-      if (!reward || state.points < reward.cost || !confirm(`Odbierać nagrodę „${reward.name}” za ${reward.cost} pkt?`)) return;
+      if (!reward || state.points < reward.cost || !confirm(`Odbierać nagrodę „${reward.name}” za ${reward.cost} strzałki w górę?`)) return;
       state.points -= reward.cost; addHistory(`Odebrano: ${reward.name}`, -reward.cost);
       try { await saveState(); render(); toast("Nagroda odebrana"); } catch (error) { toast(errorMessage(error)); }
       return;

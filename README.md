@@ -1,4 +1,4 @@
-# Moje punkty
+# Level Up System
 
 Aplikacja do prowadzenia systemu punktowego z logowaniem nazwą użytkownika i hasłem oraz synchronizacją Supabase.
 
