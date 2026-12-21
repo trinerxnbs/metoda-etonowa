@@ -122,11 +122,13 @@ h2 { margin-bottom: 0; font-size: 1.6rem; }
   border: 1px solid rgba(245, 158, 11, .35);
   border-radius: 18px;
   background: rgba(245, 158, 11, .12);
-  text-align: right;
+  text-align: center;
 }
 
-.score-card span, .score-card small { color: var(--muted); }
-.score-card strong { display: block; color: var(--accent); font-size: 2.2rem; line-height: 1; }
+.score-card > span { display: block; margin-bottom: 3px; color: var(--muted); }
+.score-card small { color: var(--muted); }
+.score-value { display: flex; align-items: baseline; justify-content: center; }
+.score-card strong { color: var(--accent); font-size: 2.2rem; line-height: 1; }
 .score-card small { margin-left: 3px; }
 
 .tabs {
