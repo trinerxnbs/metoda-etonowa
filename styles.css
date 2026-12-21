@@ -25,6 +25,16 @@ body {
   font-family: Inter, "Segoe UI", Arial, sans-serif;
 }
 
+body.app-page {
+  background-image:
+    linear-gradient(rgba(17, 24, 39, .68), rgba(17, 24, 39, .68)),
+    url("assets/level-up-background.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
 button, input { font: inherit; }
 button { cursor: pointer; }
 

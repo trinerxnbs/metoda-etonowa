@@ -50,6 +50,7 @@
   function setLoggedIn(loggedIn) {
     authScreen.classList.toggle("hidden", loggedIn);
     appShell.classList.toggle("hidden", !loggedIn);
+    document.body.classList.toggle("app-page", loggedIn);
   }
 
   async function loadState() {
